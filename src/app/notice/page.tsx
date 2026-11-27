@@ -121,11 +121,30 @@ export default function NoticePage() {
   const emptyDays = Array.from({ length: firstDayOfMonth }, (_, i) => i);
   const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
-  // 현재 달의 일정 필터링
-  const currentMonthSchedules = schedules.filter(s => {
-    const d = new Date(s.date);
-    return d.getFullYear() === year && d.getMonth() === month;
+  // 현재 달의 일정 필터링 (단일 일정 + 해당 월과 하루라도 겹치는 기간 일정 포함)
+  const monthStartStr = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+  const monthEndStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+  const currentMonthSchedules = schedules.filter((s) => {
+    const endDate = s.end_date || s.date;
+    return s.date <= monthEndStr && endDate >= monthStartStr;
   });
+
+  const formatScheduleDate = (start: string, end?: string | null) => {
+    const [, smStr, sdStr] = start.split("-");
+    const sm = Number(smStr);
+    const sd = Number(sdStr);
+
+    if (end && end > start) {
+      const [, emStr, edStr] = end.split("-");
+      const em = Number(emStr);
+      const ed = Number(edStr);
+      if (sm === em) {
+        return `${sd}일~${ed}일`;
+      }
+      return `${sm}/${sd}~${em}/${ed}`;
+    }
+    return `${sd}일`;
+  };
 
   return (
     <div className="flex flex-col w-full pb-24 min-h-screen bg-paper-cream">
@@ -269,13 +288,20 @@ export default function NoticePage() {
             ))}
             {days.map((day) => {
               const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-              const daySchedules = schedules.filter(s => s.date === dateStr);
+              const daySchedules = schedules.filter((s) => {
+                const endDate = s.end_date || s.date;
+                return dateStr >= s.date && dateStr <= endDate;
+              });
               const hasRegular = daySchedules.some(s => s.category === '정기모임');
               const hasEvent = daySchedules.some(s => s.category === '행사');
               const isSunday = new Date(year, month, day).getDay() === 0;
 
               return (
-                <div key={day} className="aspect-square flex flex-col items-center justify-start pt-2 border border-line-gray/20 rounded hover:bg-paper-cream cursor-pointer relative">
+                <div
+                  key={day}
+                  title={daySchedules.map(s => s.title).join(', ') || undefined}
+                  className="aspect-square flex flex-col items-center justify-start pt-2 border border-line-gray/20 rounded hover:bg-paper-cream cursor-pointer relative"
+                >
                   <span className={isSunday ? "text-terracotta font-bold" : "text-ink-2"}>{day}</span>
                   <div className="flex gap-1 mt-1">
                     {hasEvent && <span className="w-1.5 h-1.5 rounded-full bg-deep-navy"></span>}
@@ -296,10 +322,10 @@ export default function NoticePage() {
               <ul className="space-y-3 text-[14px]">
                 {currentMonthSchedules.map((s) => (
                   <li key={s.id} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-                    <div className="flex items-center gap-2 w-[110px] shrink-0">
-                      <span className={`w-2 h-2 rounded-full ${s.category === '정기모임' ? 'bg-terracotta' : 'bg-deep-navy'}`}></span>
-                      <span className="font-bold text-ink-2">
-                        {new Date(s.date).getDate()}일
+                    <div className="flex items-center gap-2 min-w-[110px] shrink-0">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${s.category === '정기모임' ? 'bg-terracotta' : 'bg-deep-navy'}`}></span>
+                      <span className="font-bold text-ink-2 whitespace-nowrap">
+                        {formatScheduleDate(s.date, s.end_date)}
                         {s.time && ` (${s.time})`}
                       </span>
                     </div>

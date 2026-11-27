@@ -13,6 +13,7 @@ function ScheduleForm() {
   const supabase = createClient();
 
   const [date, setDate] = useState(todayLocal());
+  const [endDate, setEndDate] = useState("");
   const [time, setTime] = useState("");
   const [category, setCategory] = useState("정기모임");
   const [title, setTitle] = useState("");
@@ -24,6 +25,7 @@ function ScheduleForm() {
         const { data } = await supabase.from("schedules").select("*").eq("id", id).single();
         if (data) {
           setDate(data.date);
+          setEndDate(data.end_date || "");
           setTime(data.time || "");
           setCategory(data.category);
           setTitle(data.title);
@@ -33,19 +35,52 @@ function ScheduleForm() {
     }
   }, [id, supabase]);
 
+  const handleStartDateChange = (newDate: string) => {
+    setDate(newDate);
+    if (endDate && endDate < newDate) {
+      setEndDate("");
+    }
+  };
+
+  const getDurationDays = () => {
+    if (!date || !endDate || endDate <= date) return null;
+    const [sy, sm, sd] = date.split("-").map(Number);
+    const [ey, em, ed] = endDate.split("-").map(Number);
+    const startMs = Date.UTC(sy, sm - 1, sd);
+    const endMs = Date.UTC(ey, em - 1, ed);
+    return Math.round((endMs - startMs) / (1000 * 60 * 60 * 24)) + 1;
+  };
+
+  const durationDays = getDurationDays();
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
-
-    const payload = { date, time, category, title };
-
-    if (id) {
-      await supabase.from("schedules").update(payload).eq("id", id);
-    } else {
-      await supabase.from("schedules").insert([payload]);
+    if (endDate && endDate < date) {
+      alert("종료일은 시작일보다 빠를 수 없습니다.");
+      return;
     }
 
+    setLoading(true);
+
+    const payload = {
+      date,
+      end_date: endDate && endDate > date ? endDate : null,
+      time,
+      category,
+      title,
+    };
+
+    const { error } = id
+      ? await supabase.from("schedules").update(payload).eq("id", id)
+      : await supabase.from("schedules").insert([payload]);
+
     setLoading(false);
+
+    if (error) {
+      alert(`저장 중 오류가 발생했습니다: ${error.message}`);
+      return;
+    }
+
     router.push("/admin/schedule");
     router.refresh();
   };
@@ -69,7 +104,7 @@ function ScheduleForm() {
 
       <form onSubmit={handleSubmit} className="space-y-6 bg-white p-8 rounded-xl border border-line-gray shadow-sm">
         
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="space-y-6">
           <div>
             <label className="block text-[15px] font-bold text-ink mb-2">구분</label>
             <select 
@@ -81,16 +116,49 @@ function ScheduleForm() {
               <option value="행사">행사 (달력에 파란점)</option>
             </select>
           </div>
-          <div>
-            <label className="block text-[15px] font-bold text-ink mb-2">일자</label>
-            <input 
-              type="date" 
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-              className="w-full px-4 py-3 bg-paper-cream border border-line-gray rounded focus:outline-none focus:border-deep-navy transition-colors text-[16px]"
-            />
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-[15px] font-bold text-ink mb-2">시작일</label>
+              <input 
+                type="date" 
+                value={date}
+                onChange={(e) => handleStartDateChange(e.target.value)}
+                required
+                className="w-full px-4 py-3 bg-paper-cream border border-line-gray rounded focus:outline-none focus:border-deep-navy transition-colors text-[16px]"
+              />
+            </div>
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-[15px] font-bold text-ink">종료일 (선택)</label>
+                {endDate && (
+                  <button
+                    type="button"
+                    onClick={() => setEndDate("")}
+                    className="text-xs font-semibold text-ink-2 hover:text-terracotta transition-colors"
+                  >
+                    초기화
+                  </button>
+                )}
+              </div>
+              <input 
+                type="date" 
+                value={endDate}
+                min={date}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full px-4 py-3 bg-paper-cream border border-line-gray rounded focus:outline-none focus:border-deep-navy transition-colors text-[16px]"
+              />
+              <p className="mt-1.5 text-xs text-ink-2">
+                하루 일정은 비워두시고, 여러 날 이어지는 일정만 종료일을 선택하세요.
+              </p>
+            </div>
           </div>
+
+          {durationDays && (
+            <div className="px-4 py-2.5 rounded-lg bg-deep-navy/5 border border-deep-navy/15 text-sm text-deep-navy font-medium">
+              📅 기간 일정: <strong>{date} ~ {endDate}</strong> (총 {durationDays}일간 달력에 자동 표시됩니다)
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

@@ -66,7 +66,7 @@ function AdminScheduleContent() {
         <table className="w-full text-left text-[15px] text-ink-2">
           <thead className="bg-paper-cream border-b border-line-gray font-bold text-ink">
             <tr>
-              <th className="px-6 py-4">일자</th>
+              <th className="px-6 py-4">일자 / 기간</th>
               <th className="px-6 py-4">구분</th>
               <th className="px-6 py-4">시간</th>
               <th className="px-6 py-4">제목</th>
@@ -84,7 +84,11 @@ function AdminScheduleContent() {
             ) : schedules.length > 0 ? (
               schedules.map((schedule) => (
                 <tr key={schedule.id} className="border-b border-line-gray hover:bg-gray-50 transition-colors">
-                  <td className="px-6 py-4 font-medium">{schedule.date}</td>
+                  <td className="px-6 py-4 font-medium whitespace-nowrap">
+                    {schedule.end_date && schedule.end_date > schedule.date
+                      ? `${schedule.date} ~ ${schedule.end_date}`
+                      : schedule.date}
+                  </td>
                   <td className="px-6 py-4">
                     <span className={`px-2 py-1 rounded text-xs font-bold ${schedule.category === '정기모임' ? 'bg-terracotta/10 text-terracotta' : 'bg-deep-navy/10 text-deep-navy'}`}>
                       {schedule.category}
