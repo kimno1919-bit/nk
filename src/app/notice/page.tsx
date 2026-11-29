@@ -69,6 +69,34 @@ export default function NoticePage() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [lightbox, setLightbox] = useState<{ images: string[]; index: number; title: string } | null>(null);
+
+  // 이미지 확대 모달 키보드(ESC, 좌/우 화살표) 및 스크롤 제어
+  useEffect(() => {
+    if (!lightbox) return;
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setLightbox(null);
+      } else if (e.key === "ArrowLeft" && lightbox.images.length > 1) {
+        setLightbox((prev) =>
+          prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null
+        );
+      } else if (e.key === "ArrowRight" && lightbox.images.length > 1) {
+        setLightbox((prev) =>
+          prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null
+        );
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = originalOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [lightbox]);
 
   // 데이터 불러오기
   useEffect(() => {
@@ -197,16 +225,33 @@ export default function NoticePage() {
                   
                   <h3 className={`font-bold text-ink group-hover:text-deep-navy transition-colors mb-3 ${isExpanded ? 'text-2xl' : 'text-[17px]'}`}>{item.title}</h3>
                   
-                  {isExpanded && item.image_url && (
-                    <div className="mb-6 space-y-4">
-                      {item.image_url.split(',').map((url: string, idx: number) => (
-                        <div key={idx} className="rounded-xl overflow-hidden border border-line-gray">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={url} alt={`${item.title} ${idx + 1}`} className="w-full h-auto object-cover" />
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {isExpanded && item.image_url && (() => {
+                    const imageUrls = item.image_url.split(',').map((u: string) => u.trim()).filter(Boolean);
+                    return (
+                      <div className="mb-6 space-y-4">
+                        {imageUrls.map((url: string, idx: number) => (
+                          <div
+                            key={idx}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setLightbox({ images: imageUrls, index: idx, title: item.title });
+                            }}
+                            className="relative group/img rounded-xl overflow-hidden border border-line-gray cursor-zoom-in"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={url}
+                              alt={`${item.title} ${idx + 1}`}
+                              className="w-full h-auto object-cover group-hover/img:scale-[1.01] transition-transform duration-300"
+                            />
+                            <div className="absolute bottom-3 right-3 px-2.5 py-1 rounded-full bg-black/60 text-white text-xs font-medium opacity-80 group-hover/img:opacity-100 transition-opacity backdrop-blur-xs">
+                              🔍 크게 보기
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
 
                   {displayContent ? (
                     <p
@@ -339,6 +384,86 @@ export default function NoticePage() {
           </div>
         </div>
       </div>
+
+      {/* 이미지 크게 보기 모달 (라이트박스) */}
+      {lightbox && (
+        <div
+          onClick={() => setLightbox(null)}
+          className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8"
+        >
+          {/* 닫기 버튼 */}
+          <button
+            type="button"
+            onClick={() => setLightbox(null)}
+            aria-label="닫기"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 w-11 h-11 rounded-full bg-white/15 hover:bg-white/25 text-white text-2xl flex items-center justify-center transition-colors cursor-pointer z-10"
+          >
+            ✕
+          </button>
+
+          {/* 이전 사진 버튼 */}
+          {lightbox.images.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightbox((prev) =>
+                  prev ? { ...prev, index: (prev.index - 1 + prev.images.length) % prev.images.length } : null
+                );
+              }}
+              aria-label="이전 사진"
+              className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/15 hover:bg-white/25 text-white text-2xl flex items-center justify-center transition-colors cursor-pointer z-10"
+            >
+              ‹
+            </button>
+          )}
+
+          {/* 확대 이미지 */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex flex-col items-center max-w-[92vw] max-h-[88vh]"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightbox.images[lightbox.index]}
+              alt={`${lightbox.title} ${lightbox.index + 1}`}
+              className="max-w-[92vw] max-h-[80vh] w-auto h-auto object-contain rounded-lg shadow-2xl select-none"
+            />
+            <div className="mt-3 flex items-center gap-4 text-white/90 text-sm">
+              {lightbox.images.length > 1 && (
+                <span className="px-3 py-1 rounded-full bg-white/15 font-medium">
+                  {lightbox.index + 1} / {lightbox.images.length}
+                </span>
+              )}
+              <a
+                href={lightbox.images[lightbox.index]}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 text-white/80 hover:text-white transition-colors"
+              >
+                원본 새 창으로 열기 ↗
+              </a>
+            </div>
+          </div>
+
+          {/* 다음 사진 버튼 */}
+          {lightbox.images.length > 1 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightbox((prev) =>
+                  prev ? { ...prev, index: (prev.index + 1) % prev.images.length } : null
+                );
+              }}
+              aria-label="다음 사진"
+              className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-white/15 hover:bg-white/25 text-white text-2xl flex items-center justify-center transition-colors cursor-pointer z-10"
+            >
+              ›
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
