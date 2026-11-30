@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/Button";
 import { createClient } from "@/utils/supabase/client";
 import { LinkPreviewCard } from "@/components/LinkPreviewCard";
@@ -71,7 +71,6 @@ export default function NoticePage() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isLoading, setIsLoading] = useState(true);
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number; title: string } | null>(null);
-  const viewedIdsRef = useRef<Set<string>>(new Set());
 
   // 이미지 확대 모달 키보드(ESC, 좌/우 화살표) 및 스크롤 제어
   useEffect(() => {
@@ -126,33 +125,6 @@ export default function NoticePage() {
   // 페이지네이션 계산
   const totalPages = Math.ceil(notices.length / ITEMS_PER_PAGE);
   const paginatedNotices = notices.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
-
-  // 현재 페이지에 노출된 글 조회수 1회 집계
-  useEffect(() => {
-    if (isLoading || paginatedNotices.length === 0) return;
-
-    const unviewedIds = paginatedNotices
-      .map((item) => item.id)
-      .filter((id) => !viewedIdsRef.current.has(id));
-
-    if (unviewedIds.length === 0) return;
-
-    unviewedIds.forEach((id) => viewedIdsRef.current.add(id));
-
-    Promise.all(
-      unviewedIds.map((id) =>
-        supabase.rpc("increment_view_count", { table_name: "notices", row_id: id })
-      )
-    ).then(() => {
-      setNotices((prev) =>
-        prev.map((notice) =>
-          unviewedIds.includes(notice.id)
-            ? { ...notice, views: (notice.views || 0) + 1 }
-            : notice
-        )
-      );
-    });
-  }, [isLoading, currentPage, activeTab, notices.length, supabase]);
 
   // 캘린더 로직
   const year = currentDate.getFullYear();
@@ -285,12 +257,11 @@ export default function NoticePage() {
                     </div>
                   )}
 
-                  <div className="mt-4 pt-4 border-t border-line-gray/50 flex items-center gap-4 text-[13px] text-ink-2 font-bold">
-                    <span>조회 {item.views || 0}</span>
+                  <div className="mt-4 pt-4 border-t border-line-gray/50 flex items-center text-[13px] text-ink-2 font-bold">
                     <button
                       type="button"
                       onClick={() => handleLike(item.id)}
-                      className="flex items-center gap-1 hover:text-terracotta transition-colors cursor-pointer"
+                      className="flex items-center gap-1.5 hover:text-terracotta transition-colors cursor-pointer"
                     >
                       <span>❤️</span> {item.likes || 0}
                     </button>
