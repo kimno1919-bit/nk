@@ -284,8 +284,8 @@ export default function NoticePage() {
           )}
         </div>
 
-        {/* 우측: 캘린더 (모바일 하단) */}
-        <div className="flex-1 w-full bg-white rounded-xl border border-line-gray p-6 sm:p-8">
+        {/* 우측: 캘린더 (모바일 하단, 데스크탑 스크롤 시 상단 고정 따라다님) */}
+        <div className="flex-1 w-full bg-white rounded-xl border border-line-gray p-6 sm:p-8 shadow-sm lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
           <h2 className="font-serif font-bold text-2xl text-deep-navy mb-6">주요 일정</h2>
           
           <div className="flex items-center justify-between mb-6">
