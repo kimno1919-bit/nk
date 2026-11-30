@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/Button";
 import { createClient } from "@/utils/supabase/client";
-import { NoticeComments } from "./NoticeComments";
 import { LinkPreviewCard } from "@/components/LinkPreviewCard";
+import { Pagination } from "@/components/Pagination";
 
 const URL_REGEX = /(https?:\/\/[^\s<>"'()[\]{}]+|www\.[^\s<>"'()[\]{}]+)/g;
 
@@ -66,10 +66,12 @@ export default function NoticePage() {
   const [notices, setNotices] = useState<any[]>([]);
   const [schedules, setSchedules] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState("전체");
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 5;
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number; title: string } | null>(null);
+  const viewedIdsRef = useRef<Set<string>>(new Set());
 
   // 이미지 확대 모달 키보드(ESC, 좌/우 화살표) 및 스크롤 제어
   useEffect(() => {
@@ -102,7 +104,7 @@ export default function NoticePage() {
   useEffect(() => {
     const fetchNotices = async () => {
       setIsLoading(true);
-      let query = supabase.from("notices").select("*, notice_comments(count)").eq("is_public", true).order("created_at", { ascending: false });
+      let query = supabase.from("notices").select("*").eq("is_public", true).order("created_at", { ascending: false });
       if (activeTab !== "전체") {
         query = query.eq("category", activeTab);
       }
@@ -121,6 +123,37 @@ export default function NoticePage() {
     fetchSchedules();
   }, [activeTab, supabase]);
 
+  // 페이지네이션 계산
+  const totalPages = Math.ceil(notices.length / ITEMS_PER_PAGE);
+  const paginatedNotices = notices.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
+
+  // 현재 페이지에 노출된 글 조회수 1회 집계
+  useEffect(() => {
+    if (isLoading || paginatedNotices.length === 0) return;
+
+    const unviewedIds = paginatedNotices
+      .map((item) => item.id)
+      .filter((id) => !viewedIdsRef.current.has(id));
+
+    if (unviewedIds.length === 0) return;
+
+    unviewedIds.forEach((id) => viewedIdsRef.current.add(id));
+
+    Promise.all(
+      unviewedIds.map((id) =>
+        supabase.rpc("increment_view_count", { table_name: "notices", row_id: id })
+      )
+    ).then(() => {
+      setNotices((prev) =>
+        prev.map((notice) =>
+          unviewedIds.includes(notice.id)
+            ? { ...notice, views: (notice.views || 0) + 1 }
+            : notice
+        )
+      );
+    });
+  }, [isLoading, currentPage, activeTab, notices.length, supabase]);
+
   // 캘린더 로직
   const year = currentDate.getFullYear();
   const month = currentDate.getMonth();
@@ -128,18 +161,7 @@ export default function NoticePage() {
   const prevMonth = () => setCurrentDate(new Date(year, month - 1, 1));
   const nextMonth = () => setCurrentDate(new Date(year, month + 1, 1));
 
-  const toggleExpand = async (id: string) => {
-    if (expandedId === id) {
-      setExpandedId(null);
-    } else {
-      setExpandedId(id);
-      await supabase.rpc("increment_view_count", { table_name: "notices", row_id: id });
-      setNotices((prev) => prev.map((notice) => notice.id === id ? { ...notice, views: (notice.views || 0) + 1 } : notice));
-    }
-  };
-
-  const handleLike = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
+  const handleLike = async (id: string) => {
     await supabase.rpc("increment_notice_like", { row_id: id });
     setNotices((prev) => prev.map((notice) => notice.id === id ? { ...notice, likes: (notice.likes || 0) + 1 } : notice));
   };
@@ -166,12 +188,9 @@ export default function NoticePage() {
       const [, emStr, edStr] = end.split("-");
       const em = Number(emStr);
       const ed = Number(edStr);
-      if (sm === em) {
-        return `${sd}일~${ed}일`;
-      }
       return `${sm}/${sd}~${em}/${ed}`;
     }
-    return `${sd}일`;
+    return `${sm}/${sd}`;
   };
 
   return (
@@ -192,7 +211,10 @@ export default function NoticePage() {
               {['전체', '공지', '행사'].map((tab) => (
                 <button 
                   key={tab}
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => {
+                    setActiveTab(tab);
+                    setCurrentPage(1);
+                  }}
                   className={`px-6 py-4 font-bold text-[15px] transition-colors ${activeTab === tab ? 'text-deep-navy border-b-2 border-deep-navy' : 'text-ink-2 hover:text-deep-navy'}`}
                 >
                   {tab}
@@ -209,13 +231,12 @@ export default function NoticePage() {
                 <div className="w-10 h-10 border-4 border-deep-navy border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
                 <p className="text-ink-2 font-medium">불러오는 중입니다...</p>
               </div>
-            ) : notices && notices.length > 0 ? (
-              notices.map((item) => {
-                const isExpanded = expandedId === item.id;
+            ) : paginatedNotices.length > 0 ? (
+              paginatedNotices.map((item) => {
                 const urls = item.content ? extractUrls(item.content) : [];
                 const displayContent = item.content ? stripStandaloneUrlLines(item.content) : "";
                 return (
-                <div key={item.id} onClick={() => toggleExpand(item.id)} className={`p-6 hover:bg-paper-cream/50 transition-all duration-300 cursor-pointer group ${isExpanded ? 'bg-paper-cream/30' : ''}`}>
+                <article key={item.id} className="p-6 sm:p-7 transition-colors">
                   <div className="flex items-center gap-3 mb-3">
                     <span className={`px-2 py-0.5 text-[12px] font-bold rounded ${item.category === '공지' ? 'bg-terracotta/10 text-terracotta' : 'bg-deep-navy/10 text-deep-navy'}`}>
                       {item.category}
@@ -223,19 +244,16 @@ export default function NoticePage() {
                     <span className="text-[13px] text-ink-2">{new Date(item.created_at).toLocaleDateString()}</span>
                   </div>
                   
-                  <h3 className={`font-bold text-ink group-hover:text-deep-navy transition-colors mb-3 ${isExpanded ? 'text-2xl' : 'text-[17px]'}`}>{item.title}</h3>
+                  <h3 className="font-bold text-deep-navy text-xl sm:text-[22px] leading-snug mb-4">{item.title}</h3>
                   
-                  {isExpanded && item.image_url && (() => {
+                  {item.image_url && (() => {
                     const imageUrls = item.image_url.split(',').map((u: string) => u.trim()).filter(Boolean);
                     return (
-                      <div className="mb-6 space-y-4">
+                      <div className="mb-5 space-y-4">
                         {imageUrls.map((url: string, idx: number) => (
                           <div
                             key={idx}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setLightbox({ images: imageUrls, index: idx, title: item.title });
-                            }}
+                            onClick={() => setLightbox({ images: imageUrls, index: idx, title: item.title })}
                             className="relative group/img rounded-xl overflow-hidden border border-line-gray cursor-zoom-in"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -253,59 +271,46 @@ export default function NoticePage() {
                     );
                   })()}
 
-                  {displayContent ? (
-                    <p
-                      onClick={isExpanded ? (e) => e.stopPropagation() : undefined}
-                      className={`text-ink-2 whitespace-pre-wrap leading-relaxed ${isExpanded ? 'text-base mb-6 cursor-text' : 'text-sm line-clamp-2 mt-2'}`}
-                    >
-                      {isExpanded ? renderContentWithLinks(displayContent) : displayContent}
+                  {displayContent && (
+                    <p className="text-ink-2 whitespace-pre-wrap leading-relaxed text-[15px] sm:text-base mb-5">
+                      {renderContentWithLinks(displayContent)}
                     </p>
-                  ) : (!isExpanded && urls.length > 0 && (
-                    <p className="text-ink-2 text-sm mt-2">
-                      🔗 관련 링크가 포함되어 있습니다.
-                    </p>
-                  ))}
+                  )}
 
-                  {isExpanded && urls.length > 0 && (
-                    <div className="mb-6 space-y-3">
+                  {urls.length > 0 && (
+                    <div className="mb-5 space-y-3">
                       {urls.map((url) => (
                         <LinkPreviewCard key={url} url={url} />
                       ))}
                     </div>
                   )}
 
-                  <div className="mt-4 pt-4 border-t border-line-gray/50 flex justify-between items-center">
-                    <div className="flex gap-4 text-[13px] text-ink-2 font-bold">
-                      <span>조회 {item.views || 0}</span>
-                      <button onClick={(e) => handleLike(e, item.id)} className="flex items-center gap-1 hover:text-terracotta transition-colors">
-                        <span>❤️</span> {item.likes || 0}
-                      </button>
-                      <span>💬 {item.notice_comments?.[0]?.count || 0}</span>
-                    </div>
-                    <div>
-                      {isExpanded ? (
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); toggleExpand(item.id); }}
-                          className="text-sm font-bold text-ink-2 hover:text-deep-navy transition-colors cursor-pointer"
-                        >
-                          접기 ▲
-                        </button>
-                      ) : (
-                        <span className="text-sm font-bold text-ink-2 group-hover:text-terracotta transition-colors">
-                          자세히 보기 ▼
-                        </span>
-                      )}
-                    </div>
+                  <div className="mt-4 pt-4 border-t border-line-gray/50 flex items-center gap-4 text-[13px] text-ink-2 font-bold">
+                    <span>조회 {item.views || 0}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleLike(item.id)}
+                      className="flex items-center gap-1 hover:text-terracotta transition-colors cursor-pointer"
+                    >
+                      <span>❤️</span> {item.likes || 0}
+                    </button>
                   </div>
-                  {isExpanded && <NoticeComments noticeId={item.id} />}
-                </div>
+                </article>
                 );
               })
             ) : (
               <div className="p-12 text-center text-ink-2">등록된 게시글이 없습니다.</div>
             )}
           </div>
+          {!isLoading && totalPages > 1 && (
+            <div className="border-t border-line-gray px-4 py-2">
+              <Pagination
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onPageChange={(page) => setCurrentPage(page)}
+              />
+            </div>
+          )}
         </div>
 
         {/* 우측: 캘린더 (모바일 하단) */}
