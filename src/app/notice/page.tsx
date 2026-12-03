@@ -71,6 +71,17 @@ export default function NoticePage() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [isLoading, setIsLoading] = useState(true);
   const [lightbox, setLightbox] = useState<{ images: string[]; index: number; title: string } | null>(null);
+  const [selectedDayModal, setSelectedDayModal] = useState<{ label: string; items: any[] } | null>(null);
+
+  // 일정 팝업 ESC 키 닫기 제어
+  useEffect(() => {
+    if (!selectedDayModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSelectedDayModal(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [selectedDayModal]);
 
   // 이미지 확대 모달 키보드(ESC, 좌/우 화살표) 및 스크롤 제어
   useEffect(() => {
@@ -285,27 +296,28 @@ export default function NoticePage() {
         </div>
 
         {/* 우측: 캘린더 (모바일 하단, 데스크탑 스크롤 시 상단 고정 따라다님) */}
-        <div className="flex-1 w-full bg-white rounded-xl border border-line-gray p-6 sm:p-8 shadow-sm lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:overflow-y-auto">
-          <h2 className="font-serif font-bold text-2xl text-deep-navy mb-6">주요 일정</h2>
-          
-          <div className="flex items-center justify-between mb-6">
-            <button onClick={prevMonth} className="text-ink-2 hover:text-deep-navy font-bold p-2">&larr;</button>
-            <span className="font-bold text-lg text-ink">{year}년 {month + 1}월</span>
-            <button onClick={nextMonth} className="text-ink-2 hover:text-deep-navy font-bold p-2">&rarr;</button>
+        <div className="flex-1 w-full bg-white rounded-xl border border-line-gray p-5 sm:p-6 shadow-sm lg:sticky lg:top-24">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="font-serif font-bold text-2xl text-deep-navy">주요 일정</h2>
+            <div className="flex items-center gap-1">
+              <button type="button" onClick={prevMonth} className="text-ink-2 hover:text-deep-navy font-bold px-2 py-1 rounded hover:bg-paper-cream transition-colors cursor-pointer">&larr;</button>
+              <span className="font-bold text-[15px] text-ink min-w-[92px] text-center">{year}년 {month + 1}월</span>
+              <button type="button" onClick={nextMonth} className="text-ink-2 hover:text-deep-navy font-bold px-2 py-1 rounded hover:bg-paper-cream transition-colors cursor-pointer">&rarr;</button>
+            </div>
           </div>
           
-          <div className="grid grid-cols-7 gap-1 text-center text-sm mb-2">
-            <span className="text-terracotta font-bold py-2">일</span>
-            <span className="font-bold py-2">월</span>
-            <span className="font-bold py-2">화</span>
-            <span className="font-bold py-2">수</span>
-            <span className="font-bold py-2">목</span>
-            <span className="font-bold py-2">금</span>
-            <span className="font-bold py-2">토</span>
+          <div className="grid grid-cols-7 gap-1 text-center text-xs sm:text-sm mb-1">
+            <span className="text-terracotta font-bold py-1.5">일</span>
+            <span className="font-bold py-1.5 text-ink-2">월</span>
+            <span className="font-bold py-1.5 text-ink-2">화</span>
+            <span className="font-bold py-1.5 text-ink-2">수</span>
+            <span className="font-bold py-1.5 text-ink-2">목</span>
+            <span className="font-bold py-1.5 text-ink-2">금</span>
+            <span className="font-bold py-1.5 text-ink-2">토</span>
           </div>
           <div className="grid grid-cols-7 gap-1 text-center text-sm">
             {emptyDays.map((_, i) => (
-              <div key={`empty-${i}`} className="aspect-square"></div>
+              <div key={`empty-${i}`} className="h-11 sm:h-12"></div>
             ))}
             {days.map((day) => {
               const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -315,35 +327,47 @@ export default function NoticePage() {
               });
               const hasRegular = daySchedules.some(s => s.category === '정기모임');
               const hasEvent = daySchedules.some(s => s.category === '행사');
-              const isSunday = new Date(year, month, day).getDay() === 0;
+              const dayOfWeek = new Date(year, month, day).getDay();
+              const isSunday = dayOfWeek === 0;
+              const weekdayNames = ["일", "월", "화", "수", "목", "금", "토"];
+              const dayLabel = `${year}년 ${month + 1}월 ${day}일 (${weekdayNames[dayOfWeek]})`;
 
               return (
-                <div
+                <button
+                  type="button"
                   key={day}
+                  onClick={() => setSelectedDayModal({ label: dayLabel, items: daySchedules })}
                   title={daySchedules.map(s => s.title).join(', ') || undefined}
-                  className="aspect-square flex flex-col items-center justify-start pt-2 border border-line-gray/20 rounded hover:bg-paper-cream cursor-pointer relative"
+                  className={`h-11 sm:h-12 flex flex-col items-center justify-center border rounded transition-colors cursor-pointer relative ${
+                    daySchedules.length > 0
+                      ? "border-deep-navy/20 bg-paper-cream/50 hover:bg-warm-sand/60"
+                      : "border-line-gray/20 hover:bg-paper-cream/40"
+                  }`}
                 >
-                  <span className={isSunday ? "text-terracotta font-bold" : "text-ink-2"}>{day}</span>
-                  <div className="flex gap-1 mt-1">
+                  <span className={`leading-none ${isSunday ? "text-terracotta font-bold" : daySchedules.length > 0 ? "text-deep-navy font-semibold" : "text-ink-2"}`}>{day}</span>
+                  <div className="flex gap-1 mt-1.5 h-1.5">
                     {hasEvent && <span className="w-1.5 h-1.5 rounded-full bg-deep-navy"></span>}
                     {hasRegular && <span className="w-1.5 h-1.5 rounded-full bg-terracotta"></span>}
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
+          <p className="mt-2.5 text-[12px] text-ink-2/80 text-right">
+            날짜를 클릭하면 상세 일정을 확인할 수 있습니다.
+          </p>
 
-          <div className="mt-8 pt-6 border-t border-line-gray">
-            <div className="flex justify-between items-center mb-4">
+          <div className="mt-4 pt-4 border-t border-line-gray">
+            <div className="flex justify-between items-center mb-3">
               <h3 className="font-bold text-[15px] text-ink">이번 달 일정</h3>
               <Link href="/admin/schedule/write" className="text-xs font-bold text-terracotta hover:underline">일정 추가</Link>
             </div>
             
             {currentMonthSchedules.length > 0 ? (
-              <ul className="space-y-3 text-[14px]">
+              <ul className="space-y-2.5 text-[14px]">
                 {currentMonthSchedules.map((s) => (
                   <li key={s.id} className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-3">
-                    <div className="flex items-center gap-2 min-w-[110px] shrink-0">
+                    <div className="flex items-center gap-2 min-w-[105px] shrink-0">
                       <span className={`w-2 h-2 rounded-full shrink-0 ${s.category === '정기모임' ? 'bg-terracotta' : 'bg-deep-navy'}`}></span>
                       <span className="font-bold text-ink-2 whitespace-nowrap">
                         {formatScheduleDate(s.date, s.end_date)}
@@ -355,11 +379,83 @@ export default function NoticePage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-ink-2 text-center py-4">예정된 일정이 없습니다.</p>
+              <p className="text-sm text-ink-2 text-center py-3">예정된 일정이 없습니다.</p>
             )}
           </div>
         </div>
       </div>
+
+      {/* 날짜별 일정 상세 팝업 모달 */}
+      {selectedDayModal && (
+        <div
+          onClick={() => setSelectedDayModal(null)}
+          className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl border border-line-gray shadow-2xl max-w-md w-full overflow-hidden"
+          >
+            <div className="flex items-center justify-between px-6 py-4 bg-paper-cream border-b border-line-gray">
+              <h3 className="font-serif font-bold text-lg text-deep-navy">
+                📅 {selectedDayModal.label}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSelectedDayModal(null)}
+                aria-label="닫기"
+                className="w-8 h-8 rounded-full hover:bg-line-gray/40 text-ink-2 hover:text-deep-navy flex items-center justify-center transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-6">
+              {selectedDayModal.items.length > 0 ? (
+                <ul className="space-y-3">
+                  {selectedDayModal.items.map((s) => (
+                    <li
+                      key={s.id}
+                      className="p-4 rounded-xl bg-paper-cream/50 border border-line-gray/70 space-y-1.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 text-xs font-bold rounded ${
+                            s.category === "정기모임"
+                              ? "bg-terracotta/10 text-terracotta"
+                              : "bg-deep-navy/10 text-deep-navy"
+                          }`}
+                        >
+                          {s.category}
+                        </span>
+                        <span className="text-xs font-semibold text-ink-2">
+                          {formatScheduleDate(s.date, s.end_date)}
+                          {s.time && ` · ${s.time}`}
+                        </span>
+                      </div>
+                      <p className="font-bold text-base text-ink">{s.title}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-center text-ink-2 py-6 text-sm">
+                  선택하신 날짜에는 예정된 일정이 없습니다.
+                </p>
+              )}
+            </div>
+
+            <div className="px-6 py-3.5 bg-paper-cream/40 border-t border-line-gray flex justify-end">
+              <Button
+                type="button"
+                variant="secondary"
+                className="!py-2 !px-5 !text-sm"
+                onClick={() => setSelectedDayModal(null)}
+              >
+                닫기
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* 이미지 크게 보기 모달 (라이트박스) */}
       {lightbox && (
