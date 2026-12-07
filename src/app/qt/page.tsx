@@ -19,55 +19,43 @@ function QtContent() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
 
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(() => searchParams.get("id"));
   const [qts, setQts] = useState<any[]>([]);
-  
-  // URL에서 초기 상태 읽기
-  const urlPage = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
-  const urlBook = searchParams.get("book") || "모든 성경";
-  const urlChapter = searchParams.get("chapter") || "모든 장";
-  const urlSort = searchParams.get("sort") || "최신순";
-  const urlSearch = searchParams.get("search") || "";
 
-  const [selectedBook, setSelectedBook] = useState(urlBook);
-  const [selectedChapter, setSelectedChapter] = useState(urlChapter);
-  const [currentPage, setCurrentPage] = useState(urlPage);
+  const [selectedBook, setSelectedBook] = useState("모든 성경");
+  const [selectedChapter, setSelectedChapter] = useState("모든 장");
+  const [currentPage, setCurrentPage] = useState(1);
   const ITEMS_PER_PAGE = 10;
   const [isLoading, setIsLoading] = useState(true);
-  const [sortOrder, setSortOrder] = useState(urlSort);
-  const [searchQuery, setSearchQuery] = useState(urlSearch);
+  const [sortOrder, setSortOrder] = useState("최신순");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  // URL 쿼리가 변경될 때(예: 상단 메뉴 '3331 QT' 재클릭, 뒤로/앞으로가기) 상태 동기화
+  // 예전 URL에 ?page=16 같은 쿼리가 남아있으면 깔끔하게 /qt(1페이지 최신순)로 정리
   useEffect(() => {
-    const nextPage = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
-    const nextBook = searchParams.get("book") || "모든 성경";
-    const nextChapter = searchParams.get("chapter") || "모든 장";
-    const nextSort = searchParams.get("sort") || "최신순";
-    const nextSearch = searchParams.get("search") || "";
-    const nextId = searchParams.get("id");
-
-    setCurrentPage(nextPage);
-    setSelectedBook(nextBook);
-    setSelectedChapter(nextChapter);
-    setSortOrder(nextSort);
-    setSearchQuery(nextSearch);
-    setExpandedId(nextId);
-  }, [searchParams]);
-
-  // URL 동기화 함수
-  const updateUrl = (page: number, book: string, chapter: string, sort: string, search: string = "") => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("page", page.toString());
-    params.set("book", book);
-    params.set("chapter", chapter);
-    params.set("sort", sort);
-    if (search) {
-      params.set("search", search);
-    } else {
-      params.delete("search");
+    const idParam = searchParams.get("id");
+    if (idParam) {
+      setExpandedId(idParam);
+      return;
     }
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  };
+    if (searchParams.toString()) {
+      router.replace(pathname, { scroll: false });
+    }
+  }, [searchParams, pathname, router]);
+
+  // 이미 /qt 페이지에서 상단 메뉴 '3331 QT'를 다시 눌렀을 때도 1페이지 최신 글로 초기화
+  useEffect(() => {
+    const handleReset = () => {
+      setCurrentPage(1);
+      setSelectedBook("모든 성경");
+      setSelectedChapter("모든 장");
+      setSortOrder("최신순");
+      setSearchQuery("");
+      setExpandedId(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    };
+    window.addEventListener("qt-reset", handleReset);
+    return () => window.removeEventListener("qt-reset", handleReset);
+  }, []);
 
   useEffect(() => {
     const fetchQts = async () => {
@@ -230,7 +218,6 @@ function QtContent() {
                 setSelectedBook(newBook);
                 setSelectedChapter("모든 장"); // 성경 변경 시 장 초기화
                 setCurrentPage(1); // 필터 변경 시 표시 개수 초기화
-                updateUrl(1, newBook, "모든 장", sortOrder, searchQuery);
               }}
               className="px-4 py-2 bg-white border border-line-gray rounded text-[15px] text-ink font-medium focus:outline-none focus:border-deep-navy transition-colors min-w-[120px]"
             >
@@ -247,7 +234,6 @@ function QtContent() {
                   const newChapter = e.target.value;
                   setSelectedChapter(newChapter);
                   setCurrentPage(1);
-                  updateUrl(1, selectedBook, newChapter, sortOrder, searchQuery);
                 }}
                 className="px-4 py-2 bg-white border border-line-gray rounded text-[15px] text-ink font-medium focus:outline-none focus:border-deep-navy transition-colors min-w-[100px]"
               >
@@ -264,7 +250,6 @@ function QtContent() {
                 const newSort = e.target.value;
                 setSortOrder(newSort);
                 setCurrentPage(1);
-                updateUrl(1, selectedBook, selectedChapter, newSort, searchQuery);
               }}
               className="px-4 py-2 bg-white border border-line-gray rounded text-[15px] text-ink font-medium focus:outline-none focus:border-deep-navy transition-colors min-w-[100px]"
             >
@@ -280,7 +265,6 @@ function QtContent() {
                 onChange={(e) => {
                   setSearchQuery(e.target.value);
                   setCurrentPage(1);
-                  updateUrl(1, selectedBook, selectedChapter, sortOrder, e.target.value);
                 }}
                 className="px-4 py-2 pr-10 w-full sm:w-[200px] bg-white border border-line-gray rounded text-[15px] text-ink focus:outline-none focus:border-deep-navy transition-colors"
               />
@@ -386,7 +370,6 @@ function QtContent() {
             totalPages={totalPages}
             onPageChange={(page) => {
               setCurrentPage(page);
-              updateUrl(page, selectedBook, selectedChapter, sortOrder, searchQuery);
             }}
           />
         )}

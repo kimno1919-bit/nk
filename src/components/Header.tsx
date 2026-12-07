@@ -39,7 +39,7 @@ export function Header() {
             <Link href="/history" className="hover:text-deep-navy transition-colors">연혁</Link>
             <Link href="/ministry" className="hover:text-deep-navy transition-colors">사역</Link>
             <Link href="/album" className="hover:text-deep-navy transition-colors">앨범</Link>
-            <Link href="/qt" className="hover:text-deep-navy transition-colors">3331 QT</Link>
+            <Link href="/qt" onClick={() => window.dispatchEvent(new Event("qt-reset"))} className="hover:text-deep-navy transition-colors">3331 QT</Link>
             <Link href="/notice" className="hover:text-deep-navy transition-colors">공지사항</Link>
           </nav>
         </div>
@@ -72,7 +72,7 @@ export function Header() {
               <Link href="/history" onClick={() => setIsMobileMenuOpen(false)}>연혁</Link>
               <Link href="/ministry" onClick={() => setIsMobileMenuOpen(false)}>사역</Link>
               <Link href="/album" onClick={() => setIsMobileMenuOpen(false)}>앨범</Link>
-              <Link href="/qt" onClick={() => setIsMobileMenuOpen(false)}>3331 QT</Link>
+              <Link href="/qt" onClick={() => { setIsMobileMenuOpen(false); window.dispatchEvent(new Event("qt-reset")); }}>3331 QT</Link>
               <Link href="/notice" onClick={() => setIsMobileMenuOpen(false)}>공지사항</Link>
             </nav>
             <div className="mt-auto p-5 border-t border-line-gray">
