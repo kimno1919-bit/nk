@@ -12,9 +12,16 @@ const notoSerifKr = Noto_Serif_KR({
 });
 
 export const metadata: Metadata = {
-  title: "남북청년연합선교회 (NK Mission)",
+  metadataBase: new URL("https://nkmission.kr"),
+  title: {
+    default: "남북청년연합선교회 (NK Mission)",
+    template: "%s | 남북청년연합선교회",
+  },
   description: "남과 북의 청년, 복음 안에서. 지역사회 봉사와 세계 복음화를 꿈꾸는 남북청년연합선교 단체입니다.",
-  keywords: ["남북청년연합선교회", "청년선교", "NK Mission", "북한선교", "통일선교", "크리스천 청년"],
+  keywords: ["남북청년연합선교회", "청년선교", "NK Mission", "북한선교", "통일선교", "크리스천 청년", "3331 생명의 QT"],
+  alternates: {
+    canonical: "/",
+  },
   openGraph: {
     title: "남북청년연합선교회 (NK Mission)",
     description: "남과 북의 청년, 복음 안에서. 지역사회 봉사와 세계 복음화를 꿈꾸는 남북청년연합선교 단체입니다.",

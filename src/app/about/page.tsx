@@ -1,4 +1,16 @@
+import type { Metadata } from "next";
 import { Card } from "@/components/Card";
+
+export const metadata: Metadata = {
+  title: "기관 소개",
+  description: "하나님의 사랑을 실천하며 영혼 사랑과 섬김, 나눔, 화합으로 지역사회 봉사와 세계 복음화를 꿈꾸는 남북청년연합선교회 소개입니다.",
+  alternates: { canonical: "/about" },
+  openGraph: {
+    title: "기관 소개 | 남북청년연합선교회",
+    description: "남과 북의 청년들이 함께 복음 안에서 하나되어 통일 한국의 영적 리더로 세워지는 것을 꿈꾸는 남북청년연합선교회입니다.",
+    url: "https://nkmission.kr/about",
+  },
+};
 
 export default function AboutPage() {
   return (

@@ -227,7 +227,11 @@ export default function NoticePage() {
                     <span className="text-[13px] text-ink-2">{new Date(item.created_at).toLocaleDateString()}</span>
                   </div>
                   
-                  <h3 className="font-bold text-deep-navy text-xl sm:text-[22px] leading-snug mb-4">{item.title}</h3>
+                  <h3 className="font-bold text-deep-navy text-xl sm:text-[22px] leading-snug mb-4">
+                    <Link href={`/notice/${item.id}`} className="hover:text-terracotta transition-colors">
+                      {item.title}
+                    </Link>
+                  </h3>
                   
                   {item.image_url && (() => {
                     const imageUrls = item.image_url.split(',').map((u: string) => u.trim()).filter(Boolean);

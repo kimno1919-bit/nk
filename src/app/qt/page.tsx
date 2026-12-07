@@ -129,7 +129,7 @@ function QtContent() {
 
   const handleShare = async (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    const url = `${window.location.origin}/qt?id=${id}`;
+    const url = `${window.location.origin}/qt/${id}`;
     try {
       await navigator.clipboard.writeText(url);
       alert("링크가 복사되었습니다. 카카오톡이나 문자 메시지로 공유해보세요!");

@@ -1,7 +1,19 @@
+import type { Metadata } from "next";
 import { Card } from "@/components/Card";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import Image from "next/image";
+
+export const metadata: Metadata = {
+  title: "사역 안내",
+  description: "돌봄, 양육, 일꾼 세우기의 3대 축으로 남북 청년들과 함께하는 남북청년연합선교회의 핵심 사역을 소개합니다.",
+  alternates: { canonical: "/ministry" },
+  openGraph: {
+    title: "사역 안내 | 남북청년연합선교회",
+    description: "돌봄, 양육, 일꾼 세우기의 3대 축으로 남북 청년들과 함께하는 남북청년연합선교회의 핵심 사역을 소개합니다.",
+    url: "https://nkmission.kr/ministry",
+  },
+};
 
 export default function MinistryIndex() {
   return (

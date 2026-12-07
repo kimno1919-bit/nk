@@ -1,8 +1,20 @@
+import type { Metadata } from "next";
 import { Card } from "@/components/Card";
 import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { sortHistories } from "@/utils/historySort";
+
+export const metadata: Metadata = {
+  title: "연혁",
+  description: "남북청년연합선교회가 걸어온 사역의 발자취와 주요 연혁을 소개합니다.",
+  alternates: { canonical: "/history" },
+  openGraph: {
+    title: "연혁 | 남북청년연합선교회",
+    description: "남북청년연합선교회가 걸어온 사역의 발자취와 주요 연혁을 소개합니다.",
+    url: "https://nkmission.kr/history",
+  },
+};
 
 const CATEGORY_COLORS: Record<string, string> = {
   "QT": "bg-pine-green/10 text-pine-green",
